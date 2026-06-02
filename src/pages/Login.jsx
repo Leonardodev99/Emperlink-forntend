@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import api from '../services/api'; 
 import logo from '../assets/logo.webp';
 import '../styles/Login.css';
 
@@ -11,11 +12,11 @@ function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => { 
     e.preventDefault();
     setError('');
 
-    // Validação básica
+    // Validações básicas do frontend
     if (!email.trim() || !password.trim()) {
       setError('Por favor, preencha todos os campos.');
       return;
@@ -29,12 +30,31 @@ function Login() {
 
     setLoading(true);
 
-    // Simulação (substituir por chamada à API futuramente)
-    setTimeout(() => {
+    try {
+      // 🛰️ Chamada real para o teu backend
+      const response = await api.post('/tokens', { email, password });
+      
+      const { token, user } = response.data;
+
+      // 💾 Guarda os dados essenciais na sessão do navegador
+      localStorage.setItem('@EmpreLink:token', token);
+      localStorage.setItem('@EmpreLink:user', JSON.stringify(user));
+
       setLoading(false);
-      console.log('Login:', { email, password });
-       navigate('/dashboard');
-    }, 1500);
+      
+      // 🔀 Redireciona para a rota protegida
+      navigate('/dashboard');
+
+    } catch (err) {
+      setLoading(false);
+      
+      // Captura a mensagem exata de erro enviada pelo teu backend
+      if (err.response && err.response.data && err.response.data.error) {
+        setError(err.response.data.error); // Ex: "Senha inválida" ou "Usuário não encontrado"
+      } else {
+        setError('Ocorreu um erro ao tentar conectar com o servidor.');
+      }
+    }
   };
 
   return (

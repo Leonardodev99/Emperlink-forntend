@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logo from '../assets/logo.webp';
+import api from '../services/api';
 import '../styles/Register.css';
 
 function Register() {
@@ -65,20 +66,23 @@ function Register() {
   const strengthLabels = ['', 'Muito fraca', 'Fraca', 'Razoável', 'Forte', 'Muito forte'];
   const strengthColors = ['', '#ef4444', '#f97316', '#eab308', '#22c55e', '#10b981'];
 
-  const handleSubmit = (e) => {
+  // 📌 Submissão do Formulário conectada ao Backend
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
+    // Validações Locais do Frontend
     if (!name.trim()) {
       setError('Por favor, insira o seu nome.');
       return;
     }
-    if (name.trim().length < 2) {
-      setError('O nome deve ter pelo menos 2 caracteres.');
+    // Ajustado para 5 para bater certo com a validação do Sequelize backend
+    if (name.trim().length < 5) {
+      setError('O nome deve ter pelo menos 5 caracteres.');
       return;
     }
-    if (name.length > 100) {
-      setError('O nome é demasiado longo.');
+    if (/^\d/.test(name.trim())) {
+      setError('O nome não pode começar com um número.');
       return;
     }
 
@@ -91,10 +95,6 @@ function Register() {
       setError('Por favor, insira um email válido.');
       return;
     }
-    if (email.length > 255) {
-      setError('O email é demasiado longo.');
-      return;
-    }
 
     if (!password) {
       setError('Por favor, insira uma palavra-passe.');
@@ -102,14 +102,6 @@ function Register() {
     }
     if (password.length < 8) {
       setError('A palavra-passe deve ter pelo menos 8 caracteres.');
-      return;
-    }
-    if (password.length > 128) {
-      setError('A palavra-passe é demasiado longa.');
-      return;
-    }
-    if (strength < 2) {
-      setError('Escolha uma palavra-passe mais forte.');
       return;
     }
 
@@ -125,25 +117,44 @@ function Register() {
 
     setLoading(true);
 
-    // Simulação (substituir por chamada à API futuramente)
-    setTimeout(() => {
+    try {
+      // 📌 Chamada HTTP POST para a rota pública do backend '/' mapeada para UserController.store
+      await api.post('/users', {
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        user_type: userType 
+      });
+
       setLoading(false);
       setSuccess(true);
-      console.log('Registo:', { name, email, userType });
+      
+      // Redireciona após 2.5 segundos
       setTimeout(() => navigate('/login'), 2500);
-    }, 1500);
+
+    } catch (err) {
+      setLoading(false);
+      
+      // 📌 Captura os erros enviados pelo UserController.store (error.errors.map)
+      if (err.response && err.response.data && err.response.data.errors) {
+       
+        setError(err.response.data.errors[0]);
+      } else if (err.response && err.response.data && err.response.data.error) {
+        setError(err.response.data.error);
+      } else {
+        setError('Não foi possível conectar ao servidor. Tente mais tarde.');
+      }
+    }
   };
 
   return (
     <div className="register-screen">
-      {/* Elementos decorativos de fundo */}
       <div className="register-bg-shape register-bg-shape-1"></div>
       <div className="register-bg-shape register-bg-shape-2"></div>
       <div className="register-bg-shape register-bg-shape-3"></div>
 
       <div className="register-container">
         <div className="register-card">
-          {/* Botão voltar */}
           <Link to="/login" className="register-back">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="19" y1="12" x2="5" y2="12" />
@@ -154,16 +165,12 @@ function Register() {
 
           {!success ? (
             <>
-              {/* Cabeçalho */}
               <div className="register-header">
                 <img src={logo} alt="Logo" className="register-logo" />
                 <h1 className="register-title">Criar conta</h1>
-                <p className="register-subtitle">
-                  Preencha os dados abaixo para começar.
-                </p>
+                <p className="register-subtitle">Preencha os dados abaixo para começar.</p>
               </div>
 
-              {/* Formulário */}
               <form className="register-form" onSubmit={handleSubmit} noValidate>
                 {error && (
                   <div className="register-error" role="alert">
@@ -330,7 +337,6 @@ function Register() {
               </form>
             </>
           ) : (
-            /* Estado de sucesso */
             <div className="register-success">
               <div className="register-success-icon">
                 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -346,7 +352,6 @@ function Register() {
             </div>
           )}
 
-          {/* Rodapé */}
           <div className="register-footer">
             <p>
               Já tem uma conta?{' '}

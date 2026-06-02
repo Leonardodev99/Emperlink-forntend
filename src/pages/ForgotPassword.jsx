@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import logo from '../assets/logo.webp';
 import '../styles/ForgotPassword.css';
+import api from '../services/api';
 
 function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -9,30 +10,41 @@ function ForgotPassword() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setError('');
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+  setError('');
 
-    if (!email.trim()) {
-      setError('Por favor, insira o seu email.');
-      return;
+  if (!email.trim()) {
+    setError('Por favor, insira o seu email.');
+    return;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    setError('Por favor, insira um email válido.');
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    // 🛰️ Chamada real para a rota /password/forgot 
+    const response = await api.post('/password/forgot', { email });
+    
+    setLoading(false);
+    setSuccess(true);
+    console.log('Servidor respondeu:', response.data.message);
+
+  } catch (err) {
+    setLoading(false);
+    
+    if (err.response && err.response.data && err.response.data.error) {
+      setError(err.response.data.error);
+    } else {
+      setError('Ocorreu um erro ao processar o seu pedido. Tente mais tarde.');
     }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      setError('Por favor, insira um email válido.');
-      return;
-    }
-
-    setLoading(true);
-
-    // Simulação (substituir por chamada à API futuramente)
-    setTimeout(() => {
-      setLoading(false);
-      setSuccess(true);
-      console.log('Pedido de recuperação para:', email);
-    }, 1500);
-  };
+  }
+};
 
   const handleResend = () => {
     setSuccess(false);

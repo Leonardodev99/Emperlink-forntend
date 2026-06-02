@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react'; // 💡 Adicionado useEffect
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'; // 💡 Adicionado useSearchParams
+import api from '../services/api'; 
 import logo from '../assets/logo.webp';
 import '../styles/ResetPassword.css';
 
 function ResetPassword() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams(); // 🕵️‍♂️ Capturador de parâmetros da URL
+  
   const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -14,7 +17,14 @@ function ResetPassword() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  // Calcular força da palavra-passe
+  // ⚡ Auto-captura o token da URL ao carregar a página
+  useEffect(() => {
+    const tokenDaUrl = searchParams.get('token');
+    if (tokenDaUrl) {
+      setToken(tokenDaUrl);
+    }
+  }, [searchParams]);
+
   const getPasswordStrength = (pwd) => {
     let score = 0;
     if (pwd.length >= 8) score++;
@@ -29,40 +39,31 @@ function ResetPassword() {
   const strengthLabels = ['', 'Muito fraca', 'Fraca', 'Razoável', 'Forte', 'Muito forte'];
   const strengthColors = ['', '#ef4444', '#f97316', '#eab308', '#22c55e', '#10b981'];
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => { 
     e.preventDefault();
     setError('');
 
+    // Validações locais
     if (!token.trim()) {
       setError('Por favor, insira o token recebido por email.');
       return;
     }
-
     if (token.trim().length < 6) {
-      setError('O token deve ter pelo menos 6 caracteres.');
+      setError('O token inserido é inválido.');
       return;
     }
-
     if (!password || !confirmPassword) {
       setError('Por favor, preencha todos os campos.');
       return;
     }
-
     if (password.length < 8) {
       setError('A palavra-passe deve ter pelo menos 8 caracteres.');
       return;
     }
-
-    if (password.length > 128) {
-      setError('A palavra-passe é demasiado longa.');
-      return;
-    }
-
     if (password !== confirmPassword) {
       setError('As palavras-passe não coincidem.');
       return;
     }
-
     if (strength < 2) {
       setError('Escolha uma palavra-passe mais forte.');
       return;
@@ -70,14 +71,26 @@ function ResetPassword() {
 
     setLoading(true);
 
-    // Simulação (substituir por chamada à API futuramente)
-    setTimeout(() => {
+    try {
+      // 🛰️ Envia o token puro e a nova password para o backend
+      await api.post('/password/reset', { token, password });
+
       setLoading(false);
       setSuccess(true);
-      console.log('Reset:', { token });
-      // Redirecionar para login após 3s
+
+      // Redireciona para o login após 3 segundos
       setTimeout(() => navigate('/login'), 3000);
-    }, 1500);
+
+    } catch (err) {
+      setLoading(false);
+      
+      // Captura erros do backend (ex: "Token inválido ou expirado")
+      if (err.response && err.response.data && err.response.data.error) {
+        setError(err.response.data.error);
+      } else {
+        setError('Erro ao redefinir a senha. Verifique o token ou tente novamente.');
+      }
+    }
   };
 
   return (
